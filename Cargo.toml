@@ -1,0 +1,21 @@
+[package]
+name = "autooff"
+version = "0.1.0"
+edition = "2024"
+description = "Matikan PC setelah download selesai, dari sumber apa pun"
+license = "MIT"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts"] }
+tray-icon = { version = "0.28.0", default-features = false }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_System_Power", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_Security", "Win32_System_Shutdown"] }
+
+[build-dependencies]
+winresource = "0.1.34"
