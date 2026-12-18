@@ -3,7 +3,7 @@ fn main() {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/autooff.ico");
         res.set("ProductName", "AutoOff");
-        res.set("FileDescription", "AutoOff - matikan PC setelah download selesai");
-        res.compile().expect("gagal menyematkan ikon");
+        res.set("FileDescription", "AutoOff - shut down your PC when downloads finish");
+        res.compile().expect("failed to embed the icon");
     }
 }

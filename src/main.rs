@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
-//! AutoOff: matikan PC (atau sleep/hibernate/restart/kunci) setelah download selesai,
-//! dari sumber apa pun. Download dideteksi dari kecepatan jaringan.
+//! AutoOff: shuts down the PC (or sleep/hibernate/restart/lock) when downloads finish,
+//! whatever the source. Downloads are detected from network speed.
 
 use eframe::egui::{
     self, Align, Align2, Color32, CornerRadius, FontId, Layout, Pos2, Rect, RichText, Sense, Shape,
@@ -29,7 +29,7 @@ use windows::core::w;
 mod icon;
 use icon::make_icon;
 
-// ---------- Warna ----------
+// ---------- Colors ----------
 const BG: Color32 = Color32::from_rgb(0x0E, 0x10, 0x16);
 const CARD: Color32 = Color32::from_rgb(0x16, 0x1A, 0x23);
 const CARD2: Color32 = Color32::from_rgb(0x1F, 0x24, 0x31);
@@ -45,11 +45,11 @@ const BAD: Color32 = Color32::from_rgb(0xF8, 0x71, 0x71);
 static QUIT: AtomicBool = AtomicBool::new(false);
 static SHOWN: AtomicBool = AtomicBool::new(true);
 
-const ACTIONS: [&str; 5] = ["Matikan", "Sleep", "Hibernate", "Restart", "Kunci"];
-const ACTION_NOUN: [&str; 5] = ["mati", "sleep", "hibernate", "restart", "terkunci"];
+const ACTIONS: [&str; 5] = ["Shut down", "Sleep", "Hibernate", "Restart", "Lock"];
+const ACTION_VERB: [&str; 5] = ["shuts down", "goes to sleep", "hibernates", "restarts", "locks"];
 const HIST: usize = 120;
 
-// ---------- Pengaturan ----------
+// ---------- Settings ----------
 #[derive(Clone)]
 struct Settings {
     action: usize,
@@ -104,8 +104,8 @@ impl Settings {
     }
 }
 
-// ---------- Jaringan ----------
-/// Total byte yang diterima semua adapter fisik yang aktif (tanpa loopback/virtual, supaya tidak dobel).
+// ---------- Network ----------
+/// Total bytes received by all active physical adapters (no loopback/virtual ones, to avoid double counting).
 fn rx_bytes() -> u64 {
     unsafe {
         let mut table: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
@@ -125,7 +125,7 @@ fn rx_bytes() -> u64 {
     }
 }
 
-// ---------- Aksi daya ----------
+// ---------- Power actions ----------
 fn run_action(action: usize, force: bool) {
     let hidden = |c: &mut Command| {
         c.creation_flags(0x0800_0000);
@@ -165,7 +165,7 @@ fn trim_memory() {
     }
 }
 
-// ---------- Logika ----------
+// ---------- Logic ----------
 #[derive(Clone, Copy, PartialEq)]
 enum Phase {
     Idle,
@@ -287,7 +287,7 @@ impl App {
     }
 }
 
-// ---------- Format ----------
+// ---------- Formatting ----------
 fn fmt_speed(bps: f32) -> (String, &'static str) {
     if bps >= 1024.0 * 1024.0 {
         let v = bps / 1048576.0;
@@ -316,7 +316,7 @@ fn mmss(secs: u32) -> String {
     format!("{:02}:{:02}", secs / 60, secs % 60)
 }
 
-// ---------- Widget kecil ----------
+// ---------- Small widgets ----------
 fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     egui::Frame::new()
         .fill(CARD)
@@ -446,7 +446,7 @@ fn sparkline(ui: &mut egui::Ui, samples: &VecDeque<f32>, threshold: f32, height:
         5.0,
         4.0,
     ));
-    p.text(pos2(rect.right() - 8.0, ty - 2.0), Align2::RIGHT_BOTTOM, "batas", FontId::proportional(10.5), WARN.gamma_multiply(0.85));
+    p.text(pos2(rect.right() - 8.0, ty - 2.0), Align2::RIGHT_BOTTOM, "limit", FontId::proportional(10.5), WARN.gamma_multiply(0.85));
 }
 
 // ---------- UI ----------
@@ -465,7 +465,7 @@ impl eframe::App for App {
                     let _ = t.set_tooltip(Some(self.tooltip()));
                 }
             }
-            // Kembalikan memori yang tidak terpakai ke Windows (GPU driver memakan banyak)
+            // Give unused memory back to Windows (the GPU driver holds a lot)
             if self.ticks % if SHOWN.load(Ordering::Relaxed) { 30 } else { 60 } == 0 {
                 trim_memory();
             }
@@ -495,12 +495,12 @@ impl eframe::App for App {
 impl App {
     fn tooltip(&self) -> String {
         match self.phase {
-            Phase::Idle => "AutoOff: tidak aktif".into(),
-            Phase::Waiting => "AutoOff: menunggu download".into(),
-            Phase::Downloading => format!("AutoOff: mengunduh ({} {})", fmt_speed(self.avg10()).0, fmt_speed(self.avg10()).1),
-            Phase::Settling => format!("AutoOff: sepi {} / {}", mmss(self.quiet_secs), mmss((self.s.quiet_min * 60.0) as u32)),
-            Phase::Countdown => format!("AutoOff: PC {} dalam {} dtk", ACTION_NOUN[self.s.action], self.countdown_left),
-            Phase::Done => "AutoOff: selesai".into(),
+            Phase::Idle => "AutoOff: idle".into(),
+            Phase::Waiting => "AutoOff: waiting for download".into(),
+            Phase::Downloading => format!("AutoOff: downloading ({} {})", fmt_speed(self.avg10()).0, fmt_speed(self.avg10()).1),
+            Phase::Settling => format!("AutoOff: quiet {} / {}", mmss(self.quiet_secs), mmss((self.s.quiet_min * 60.0) as u32)),
+            Phase::Countdown => format!("AutoOff: PC {} in {} s", ACTION_VERB[self.s.action], self.countdown_left),
+            Phase::Done => "AutoOff: done".into(),
         }
     }
 
@@ -517,16 +517,16 @@ impl App {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.label(RichText::new("AutoOff").size(21.0).strong().color(TEXT));
-                ui.label(muted("Matikan PC setelah download selesai"));
+                ui.label(muted("Shut down your PC when downloads finish"));
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let (t, c) = match self.phase {
-                    Phase::Idle => ("Siap", MUTED),
-                    Phase::Waiting => ("Menunggu", WARN),
-                    Phase::Downloading => ("Mengunduh", ACCENT2),
-                    Phase::Settling => ("Hampir selesai", GOOD),
-                    Phase::Countdown => ("Hitung mundur", BAD),
-                    Phase::Done => ("Selesai", GOOD),
+                    Phase::Idle => ("Ready", MUTED),
+                    Phase::Waiting => ("Waiting", WARN),
+                    Phase::Downloading => ("Downloading", ACCENT2),
+                    Phase::Settling => ("Almost done", GOOD),
+                    Phase::Countdown => ("Countdown", BAD),
+                    Phase::Done => ("Done", GOOD),
                 };
                 chip(ui, t, c);
             });
@@ -544,7 +544,7 @@ impl App {
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
                         ui.with_layout(Layout::top_down(Align::Max), |ui| {
-                            ui.label(muted("Terunduh sesi ini"));
+                            ui.label(muted("Downloaded this session"));
                             ui.label(RichText::new(fmt_bytes(self.session_bytes)).size(15.0).strong().color(TEXT));
                         });
                     });
@@ -552,7 +552,7 @@ impl App {
             });
             ui.add_space(2.0);
             sparkline(ui, &self.samples, self.threshold(), 78.0);
-            ui.label(muted("Kecepatan unduh semua aplikasi, 2 menit terakhir"));
+            ui.label(muted("Download speed of all apps, last 2 minutes"));
         });
     }
 
@@ -565,36 +565,36 @@ impl App {
                         let (rect, _) = ui.allocate_exact_size(vec2(60.0, 60.0), Sense::hover());
                         ring(ui.painter(), rect.center(), 24.0, self.countdown_left as f32 / self.s.countdown_s, BAD);
                         ui.vertical(|ui| {
-                            ui.label(RichText::new(format!("PC {} dalam {} detik", ACTION_NOUN[self.s.action], self.countdown_left)).size(16.0).strong().color(TEXT));
-                            ui.label(muted("Tekan BATAL kalau belum mau."));
+                            ui.label(RichText::new(format!("Your PC {} in {} seconds", ACTION_VERB[self.s.action], self.countdown_left)).size(16.0).strong().color(TEXT));
+                            ui.label(muted("Press CANCEL to abort."));
                         });
                     });
                     ui.ctx().request_repaint_after(Duration::from_millis(500));
                 }
                 Phase::Settling => {
                     let total = (self.s.quiet_min * 60.0) as u32;
-                    ui.label(RichText::new("Download sepertinya sudah selesai").size(15.0).strong().color(TEXT));
-                    ui.label(muted(&format!("Memastikan jaringan tetap sepi: {} / {}", mmss(self.quiet_secs), mmss(total))));
+                    ui.label(RichText::new("The download looks finished").size(15.0).strong().color(TEXT));
+                    ui.label(muted(&format!("Making sure the network stays quiet: {} / {}", mmss(self.quiet_secs), mmss(total))));
                     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 8.0), Sense::hover());
                     ui.painter().rect_filled(rect, 4, CARD2);
                     let w = rect.width() * (self.quiet_secs as f32 / total as f32).clamp(0.0, 1.0);
                     ui.painter().rect_filled(Rect::from_min_size(rect.min, vec2(w, rect.height())), 4, GOOD);
                 }
                 Phase::Downloading => {
-                    ui.label(RichText::new("Download sedang berjalan").size(15.0).strong().color(TEXT));
-                    ui.label(muted(&format!("Begitu kecepatan di bawah {} selama {} menit, PC akan {}.", fmt_kb(self.s.threshold_kb as f64), self.s.quiet_min as u32, ACTION_NOUN[self.s.action])));
+                    ui.label(RichText::new("Download in progress").size(15.0).strong().color(TEXT));
+                    ui.label(muted(&format!("Once speed stays below {} for {} min, your PC {}.", fmt_kb(self.s.threshold_kb as f64), self.s.quiet_min as u32, ACTION_VERB[self.s.action])));
                 }
                 Phase::Waiting => {
-                    ui.label(RichText::new("Menunggu download dimulai").size(15.0).strong().color(TEXT));
-                    ui.label(muted("Mulai download-nya sekarang. Pemantauan baru aktif setelah ada unduhan."));
+                    ui.label(RichText::new("Waiting for a download to start").size(15.0).strong().color(TEXT));
+                    ui.label(muted("Start your download now. Monitoring begins once a download is detected."));
                 }
                 Phase::Done => {
-                    ui.label(RichText::new("Perintah sudah dikirim").size(15.0).strong().color(TEXT));
-                    ui.label(muted("Kalau PC belum mati, tutup aplikasi ini lalu coba lagi."));
+                    ui.label(RichText::new("Command sent").size(15.0).strong().color(TEXT));
+                    ui.label(muted("If nothing happened, close this app and try again."));
                 }
                 Phase::Idle => {
-                    ui.label(RichText::new("Atur pilihan di bawah, lalu mulai").size(15.0).strong().color(TEXT));
-                    ui.label(muted("Cocok untuk Steam, launcher game, browser, atau torrent."));
+                    ui.label(RichText::new("Choose your options below, then start").size(15.0).strong().color(TEXT));
+                    ui.label(muted("Works with Steam, game launchers, browsers, or torrents."));
                 }
             }
         });
@@ -605,10 +605,10 @@ impl App {
         card(ui, |ui| {
             ui.add_enabled_ui(enabled, |ui| {
                 ui.spacing_mut().item_spacing.y = 10.0;
-                ui.label(muted("Setelah download selesai"));
+                ui.label(muted("When the download finishes"));
                 segmented(ui, &ACTIONS, &mut self.s.action);
                 ui.spacing_mut().slider_width = 150.0;
-                setting_row(ui, "Batas kecepatan", |ui| {
+                setting_row(ui, "Speed threshold", |ui| {
                     ui.add(
                         egui::Slider::new(&mut self.s.threshold_kb, 20.0..=5000.0)
                             .logarithmic(true)
@@ -617,16 +617,16 @@ impl App {
                             .custom_parser(|s| s.trim().trim_end_matches("KB/s").trim().parse::<f64>().ok()),
                     );
                 });
-                setting_row(ui, "Tunggu sepi", |ui| {
-                    ui.add(egui::Slider::new(&mut self.s.quiet_min, 1.0..=30.0).integer().suffix(" menit"));
+                setting_row(ui, "Quiet time", |ui| {
+                    ui.add(egui::Slider::new(&mut self.s.quiet_min, 1.0..=30.0).integer().suffix(" min"));
                 });
-                setting_row(ui, "Hitung mundur", |ui| {
-                    ui.add(egui::Slider::new(&mut self.s.countdown_s, 10.0..=120.0).integer().suffix(" detik"));
+                setting_row(ui, "Countdown", |ui| {
+                    ui.add(egui::Slider::new(&mut self.s.countdown_s, 10.0..=120.0).integer().suffix(" sec"));
                 });
                 if self.s.action == 0 || self.s.action == 3 {
-                    setting_row(ui, "Paksa tutup app", |ui| {
+                    setting_row(ui, "Force close apps", |ui| {
                         toggle(ui, &mut self.s.force);
-                        ui.label(muted(if self.s.force { "Aktif, tanpa konfirmasi" } else { "Mati, Windows bisa minta konfirmasi" }));
+                        ui.label(muted(if self.s.force { "On, no confirmation" } else { "Off, Windows may ask to confirm" }));
                     });
                 }
             });
@@ -637,17 +637,17 @@ impl App {
         let w = ui.available_width();
         match self.phase {
             Phase::Idle | Phase::Done => {
-                if big_button(ui, "Mulai Pantau", ACCENT, w) {
+                if big_button(ui, "Start Monitoring", ACCENT, w) {
                     self.start();
                 }
             }
             Phase::Countdown => {
                 ui.horizontal(|ui| {
-                    if big_button(ui, "BATAL", BAD, w * 0.62) {
+                    if big_button(ui, "CANCEL", BAD, w * 0.62) {
                         self.stop();
                     }
                     if ui
-                        .add_sized([w * 0.38 - 8.0, 50.0], egui::Button::new(RichText::new("Sekarang").size(15.0).color(TEXT)).fill(CARD2).stroke(Stroke::new(1.0, STROKE)).corner_radius(14))
+                        .add_sized([w * 0.38 - 8.0, 50.0], egui::Button::new(RichText::new("Now").size(15.0).color(TEXT)).fill(CARD2).stroke(Stroke::new(1.0, STROKE)).corner_radius(14))
                         .clicked()
                     {
                         self.finish();
@@ -656,7 +656,7 @@ impl App {
             }
             _ => {
                 if ui
-                    .add_sized([w, 50.0], egui::Button::new(RichText::new("Hentikan").size(16.0).strong().color(TEXT)).fill(CARD2).stroke(Stroke::new(1.0, STROKE)).corner_radius(14))
+                    .add_sized([w, 50.0], egui::Button::new(RichText::new("Stop").size(16.0).strong().color(TEXT)).fill(CARD2).stroke(Stroke::new(1.0, STROKE)).corner_radius(14))
                     .clicked()
                 {
                     self.stop();
@@ -687,8 +687,7 @@ fn setup_style(ctx: &egui::Context) {
 }
 
 fn main() -> eframe::Result {
-    // Hanya satu instance
-    // (instance kedua hanya membangunkan jendela instance pertama lewat event)
+    // Single instance: a second launch only wakes the first one up through an event
     let show_event = unsafe {
         let ev = CreateEventW(None, false, false, w!("Local\\AutoOffShow")).ok();
         let _ = CreateMutexW(None, true, w!("Local\\AutoOffSingleInstance"));
@@ -718,8 +717,8 @@ fn main() -> eframe::Result {
             let ctx = cc.egui_ctx.clone();
 
             // System tray
-            let open = tray_icon::menu::MenuItem::with_id("open", "Buka AutoOff", true, None);
-            let quit = tray_icon::menu::MenuItem::with_id("quit", "Keluar", true, None);
+            let open = tray_icon::menu::MenuItem::with_id("open", "Open AutoOff", true, None);
+            let quit = tray_icon::menu::MenuItem::with_id("quit", "Quit", true, None);
             let menu = tray_icon::menu::Menu::new();
             let _ = menu.append_items(&[&open, &quit]);
             let tray = tray_icon::TrayIconBuilder::new()
@@ -774,7 +773,7 @@ fn main() -> eframe::Result {
                 }
             })));
 
-            // Pemicu tick tiap detik (juga saat jendela tersembunyi)
+            // Tick trigger every second (also while the window is hidden)
             let tctx = ctx.clone();
             std::thread::spawn(move || loop {
                 std::thread::sleep(Duration::from_secs(1));

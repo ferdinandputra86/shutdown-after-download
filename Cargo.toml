@@ -2,7 +2,7 @@
 name = "autooff"
 version = "0.1.0"
 edition = "2024"
-description = "Matikan PC setelah download selesai, dari sumber apa pun"
+description = "Shut down your PC when downloads finish, whatever the source"
 license = "MIT"
 
 [profile.release]

@@ -1,5 +1,5 @@
-//! Ikon AutoOff, digambar lewat kode: tombol power yang batang-nya berupa panah unduh.
-//! Dipakai untuk ikon jendela, tray, dan file .ico (lihat examples/genicon.rs).
+//! AutoOff icon, drawn in code: a power button whose bar is a download arrow.
+//! Used for the window icon, the tray icon and the .ico file (see examples/genicon.rs).
 
 type V = (f32, f32);
 
@@ -7,21 +7,21 @@ fn len(a: V, b: V) -> f32 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
 }
 
-/// Jarak ke segmen a-b dikurangi radius (kapsul dengan ujung bulat).
+/// Distance to segment a-b minus the radius (a capsule with round ends).
 fn capsule(p: V, a: V, b: V, r: f32) -> f32 {
     let (pa, ba) = ((p.0 - a.0, p.1 - a.1), (b.0 - a.0, b.1 - a.1));
     let h = ((pa.0 * ba.0 + pa.1 * ba.1) / (ba.0 * ba.0 + ba.1 * ba.1)).clamp(0.0, 1.0);
     len(p, (a.0 + ba.0 * h, a.1 + ba.1 * h)) - r
 }
 
-/// Cincin power: busur dengan celah di atas dan ujung bulat.
+/// Power ring: an arc with a gap at the top and round ends.
 fn ring(p: V) -> f32 {
     const C: V = (0.5, 0.5);
     const R: f32 = 0.265;
     const T: f32 = 0.05;
-    const G: f32 = 0.62; // setengah sudut celah (radian)
+    const G: f32 = 0.62; // half the gap angle (radians)
     let (dx, dy) = (p.0 - C.0, p.1 - C.1);
-    let mut phi = dx.atan2(-dy); // 0 = atas, searah jarum jam
+    let mut phi = dx.atan2(-dy); // 0 = top, clockwise
     if phi < 0.0 {
         phi += std::f32::consts::TAU;
     }
@@ -34,7 +34,7 @@ fn ring(p: V) -> f32 {
     }
 }
 
-/// Panah unduh: batang menembus celah cincin seperti batang tombol power.
+/// Download arrow: the shaft passes through the ring gap like a power button bar.
 fn arrow(p: V) -> f32 {
     const R: f32 = 0.044;
     let shaft = capsule(p, (0.5, 0.205), (0.5, 0.595), R);
@@ -58,33 +58,33 @@ fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-/// Satu titik contoh, hasilnya RGBA premultiplied.
+/// One sample point; the result is premultiplied RGBA.
 fn sample(p: V) -> [f32; 4] {
     if squircle(p) > 0.0 {
         return [0.0; 4];
     }
-    // gradien diagonal ungu -> cyan
+    // diagonal purple -> cyan gradient
     let t = ((p.0 + p.1) / 2.0).clamp(0.0, 1.0);
     let mut c = [mix(0.43, 0.10, t), mix(0.36, 0.78, t), mix(1.0, 0.95, t)];
-    // kilau lembut di bagian atas
+    // soft highlight at the top
     let hl = (0.20 * (1.0 - p.1 / 0.55)).max(0.0);
     for ch in &mut c {
         *ch = mix(*ch, 1.0, hl);
     }
-    // bayangan glyph (digeser sedikit ke bawah)
+    // glyph shadow (shifted slightly down)
     let ds = glyph((p.0, p.1 - 0.02));
     let sh = (0.30 * (0.5 - ds / 0.05).clamp(0.0, 1.0)).clamp(0.0, 0.3);
     for ch in &mut c {
         *ch *= 1.0 - sh;
     }
-    // glyph putih
+    // white glyph
     if glyph(p) < 0.0 {
         c = [1.0, 1.0, 1.0];
     }
     [c[0], c[1], c[2], 1.0]
 }
 
-/// RGBA (tidak premultiplied) berukuran size x size, dengan supersampling.
+/// Non-premultiplied RGBA, size x size, with supersampling.
 pub fn make_icon(size: u32) -> Vec<u8> {
     let ss = 4u32;
     let mut out = vec![0u8; (size * size * 4) as usize];
@@ -115,7 +115,7 @@ pub fn make_icon(size: u32) -> Vec<u8> {
     out
 }
 
-/// File .ico berisi beberapa ukuran (entri BMP 32-bit).
+/// An .ico file with several sizes (32-bit BMP entries).
 #[allow(dead_code)]
 pub fn make_ico(sizes: &[u32]) -> Vec<u8> {
     let mut images: Vec<Vec<u8>> = Vec::new();
@@ -127,7 +127,7 @@ pub fn make_ico(sizes: &[u32]) -> Vec<u8> {
         d.extend_from_slice(&((s * 2) as i32).to_le_bytes());
         d.extend_from_slice(&1u16.to_le_bytes());
         d.extend_from_slice(&32u16.to_le_bytes());
-        d.extend_from_slice(&[0u8; 24]); // kompresi, ukuran, dpi, palet = 0
+        d.extend_from_slice(&[0u8; 24]); // compression, image size, dpi, palette = 0
         for y in (0..s).rev() {
             for x in 0..s {
                 let i = ((y * s + x) * 4) as usize;

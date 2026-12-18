@@ -1,40 +1,41 @@
 # AutoOff
 
-Matikan PC (atau sleep, hibernate, restart, kunci layar) otomatis setelah download selesai, **dari aplikasi apa pun**: Steam, launcher game, browser, torrent, dan lainnya.
+Shuts down your Windows PC (or puts it to sleep, hibernates, restarts, or locks it) when your downloads finish, **whatever the source**: Steam, game launchers, browsers, torrent clients, and more.
 
-*Shuts down your Windows PC when downloads finish, whatever the source. Written in Rust.*
+Written in Rust. Small (about 4 MB), no installer, and it uses very little memory when it sits in the system tray.
 
-## Cara kerja
+## How it works
 
-AutoOff memantau kecepatan download seluruh jaringan PC. Setelah ada unduhan yang berjalan, lalu kecepatannya turun di bawah batas selama beberapa menit, download dianggap selesai. Setelah itu ada hitung mundur yang bisa dibatalkan, lalu aksi yang kamu pilih dijalankan.
+AutoOff watches the download speed of your whole network connection. Once a download is running and its speed then stays below a threshold for a few minutes, the download is considered finished. After that, a cancelable countdown starts and the action you picked is carried out.
 
-- Tema gelap, kecepatan live dan grafik 2 menit terakhir
-- Aksi: Matikan, Sleep, Hibernate, Restart, Kunci
-- Pengaturan batas kecepatan, lama tunggu sepi, hitung mundur, dan force shutdown
-- Berjalan di system tray; memori sekitar 13-17 MB saat disembunyikan
-- Mencegah PC sleep selama memantau
-- Pengaturan tersimpan di `%APPDATA%\AutoOff\settings.txt`
+- Dark, modern UI with a live speed readout and a graph of the last 2 minutes
+- Actions: Shut down, Sleep, Hibernate, Restart, Lock
+- Adjustable speed threshold, quiet time, countdown, and force option
+- Lives in the system tray; roughly 13-17 MB of memory while hidden
+- Keeps the PC awake while monitoring
+- Settings are saved in `%APPDATA%\AutoOff\settings.txt`
+- Launching the app a second time brings the running window back
 
-## Batasan
+## Limitations
 
-AutoOff hanya melihat lalu lintas jaringan, jadi tidak bisa membedakan "selesai" dari "internet putus" atau "di-pause". Dalam kedua kasus itu PC tetap akan dimatikan. Atur lama tunggu sepi sesuai kebutuhan, dan simpan pekerjaanmu sebelum memulai. Opsi force shutdown menutup semua aplikasi tanpa konfirmasi.
+AutoOff only sees network traffic, so it cannot tell "finished" apart from "internet went down" or "paused". In those cases your PC will still be shut down. Set the quiet time to suit your connection, and save your work before you start. The force option closes all apps without asking for confirmation.
 
 ## Build
 
-Butuh Windows, [Rust](https://rustup.rs) (toolchain MSVC), dan Visual Studio Build Tools dengan komponen C++ dan Windows SDK.
+You need Windows, [Rust](https://rustup.rs) (MSVC toolchain), and the Visual Studio Build Tools with the C++ tools and a Windows SDK.
 
 ```powershell
 cargo build --release
 ```
 
-Hasilnya ada di `target\release\autooff.exe`.
+The result is `target\release\autooff.exe`.
 
-Ikon digambar lewat kode di `src/icon.rs`. Untuk membuat ulang `assets/autooff.ico`:
+The icon is drawn in code (`src/icon.rs`). To regenerate `assets/autooff.ico`:
 
 ```powershell
 cargo run --release --example genicon
 ```
 
-## Lisensi
+## License
 
-MIT, lihat [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
